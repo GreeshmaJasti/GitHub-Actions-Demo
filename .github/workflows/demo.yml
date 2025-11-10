@@ -1,0 +1,152 @@
+# 1. WORKFLOW NAME
+name: Comprehensive Demo Workflow
+
+# 2. TRIGGERS (EVENTS)
+# This 'on' block defines when the workflow will run.
+on:
+  
+  # A. PUSH: Runs when code is pushed to the 'main' or 'develop' branches.
+  push:
+    branches:
+      - main
+      - 'develop/**' # Matches branches like 'develop/feature-xyz'
+
+  # B. PULL REQUEST: Runs when a pull request is opened or updated against 'main'.
+  pull_request:
+    branches:
+      - main
+
+  # C. SCHEDULE: Runs on a timer (using cron syntax).
+  # 'Minute Hour Day_of_month Month Day_of_week'
+  schedule:
+    - cron: '0 2 * * 0'
+
+  # D. MANUAL
+  # It adds a "Run workflow" button to the Actions tab.
+  workflow_dispatch:
+    # You can even define inputs for the manual run.
+    inputs:
+      logLevel:
+        description: 'Log level'
+        required: true
+        default: 'info'
+        type: choice
+        options:
+        - info
+        - warning
+        - debug
+
+# 3. GLOBAL ENVIRONMENT VARIABLES
+env:
+  PROJECT_NAME: "AgileDemoApp"
+  NODE_VERSION: "20"
+
+# 4. JOBS
+jobs:
+  
+  #----------------------------------------------------
+  # JOB 1: BUILD
+  # This job builds the application and saves the result.
+  #----------------------------------------------------
+  build:
+    name: 1. Build Application
+    runs-on: ubuntu-latest 
+
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (using global env var)
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm' 
+
+      - name: Install dependencies
+        run: echo "Simulating 'npm install'..." # 'run' executes shell commands.
+
+      - name: Run the build
+        run: |
+          echo "Simulating 'npm run build'..."
+          mkdir -p dist
+          echo "This is our built app, v1.0" > dist/build-file.txt
+        
+      # This action packages the 'dist' folder and uploads it.
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-package # The name for the artifact
+          path: dist/ # The folder to upload
+
+  #----------------------------------------------------
+  # JOB 2: TEST
+  # This job runs tests using a matrix strategy.
+  #----------------------------------------------------
+  test:
+    name: 2. Run Tests
+    needs: build
+    
+    # 5. MATRIX STRATEGY
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node-version: [18, 20]
+        
+    runs-on: ${{ matrix.os }} # The runner is dynamic from the matrix.
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (from matrix)
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+          
+      - name: Run unit tests (simulated)
+        run: |
+          echo "Running tests on OS: ${{ matrix.os }} and Node: ${{ matrix.node-version }}"
+          echo "npm test... SUCCESS"
+
+  #----------------------------------------------------
+  # JOB 3: DEPLOY
+  #----------------------------------------------------
+  deploy:
+    name: 3. Deploy to Production
+    needs: test 
+
+    # 6. CONDITIONAL EXECUTION
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    # 7. ENVIRONMENTS
+    # Using 'environment' links the job to a GitHub Environment,
+    # which can have its own protection rules and secrets.
+    environment:
+      name: production
+      url: https://your-app-url.com # Updates the deployment status
+
+    runs-on: ubuntu-latest
+
+    steps:
+      # This action downloads the 'build-package' artifact from the 'build' job.
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: build-package
+
+      - name: Display structure of downloaded artifact
+        run: |
+          ls -R
+          echo "Contents of build file:"
+          cat build-file.txt
+
+      - name: "Deploy to production (simulated)"
+        # 8. SECRETS
+        env:
+          API_KEY: ${{ secrets.PROD_API_KEY }}
+        run: |
+          echo "Connecting to production server..."
+          echo "Using API key starting with: ${API_KEY:0:4}..."
+          echo "Global project name: $PROJECT_NAME"
+          echo "Deployment complete."
